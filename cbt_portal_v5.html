@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CBT Portal</title>
+<style>
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;font:16px/1.5 system-ui,Roboto,sans-serif;background:#f1f4f9;color:#0f172a}
+header{background:#0f172a;color:#fff;padding:14px 16px;display:flex;justify-content:space-between;align-items:center;gap:8px;position:sticky;top:0;z-index:5}
+h1{font-size:19px;margin:0}header small{opacity:.8}h2{font-size:19px;margin:6px 0}
+#tm{font:700 20px monospace;background:#1e293b;padding:6px 10px;border-radius:8px;margin-right:6px}
+button{font:inherit;cursor:pointer;border:1px solid #cbd5e1;background:#fff;color:#0f172a;border-radius:8px;padding:9px 14px;margin:4px 4px 4px 0}
+.gh{background:#1e293b;color:#fff;border-color:#475569}.pb{background:#1d4ed8;color:#fff;border:0}.gn{background:#16a34a;color:#fff;border:0}.rd{background:#dc2626}
+button:disabled{opacity:.4}
+main{max-width:760px;margin:auto;padding:12px}
+.card{background:#fff;border-radius:14px;padding:18px;margin-bottom:14px;box-shadow:0 1px 4px #0002}.dk{background:#0f172a;color:#fff}
+label{display:block;font-weight:600;margin:12px 0 4px}
+input:not([type=checkbox]),textarea{width:100%;font:inherit;padding:11px;border:1px solid #cbd5e1;border-radius:8px}
+.ck{font-weight:400;display:flex;gap:8px}
+.op{border:1px solid #cbd5e1;border-radius:10px;padding:12px;margin:8px 0;cursor:pointer}.op.on{border-color:#1d4ed8;background:#dbeafe}
+.qh{display:flex;justify-content:space-between;color:#475569;font-size:14px;gap:8px}.qt,.pq,.ax{white-space:pre-line}.qt{font-size:17px}
+.qi{max-height:200px;margin:8px 0;display:block}
+.pal{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}.pal b{width:34px;height:34px;display:grid;place-items:center;border:1px solid #cbd5e1;border-radius:8px;cursor:pointer;font-size:14px}
+.pal .an{background:#16a34a;color:#fff}.pal .nv{background:#f97316;color:#fff}.pal .cu{outline:3px solid #1d4ed8}
+.lg{font-size:13px;color:#475569}.lg i{display:inline-block;width:12px;height:12px;border:1px solid #999;margin:0 4px 0 10px}.lg i.an{background:#16a34a}.lg i.nv{background:#f97316}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:10px}.g div{border:1px solid #e2e8f0;border-radius:12px;padding:12px;text-align:center}.g small{display:block;font-weight:600;color:#475569}.g b{font-size:28px}
+.bl{color:#1d4ed8}.gr{color:#16a34a}.re{color:#dc2626}
+.ax{border-left:5px solid;padding:8px 12px;margin:10px 0;background:#f8fafc}.ax.c{border-color:#16a34a}.ax.w{border-color:#dc2626}.ax.u{border-color:#94a3b8}
+.warn{background:#fef3c7;color:#92400e;border:1px solid #fcd34d;border-radius:10px;padding:12px;margin-bottom:14px}
+#modal{position:fixed;inset:0;background:#000a;z-index:9;overflow:auto;padding:12px}
+.mbx{background:#fff;max-width:640px;margin:20px auto;border-radius:14px;padding:18px}.mh{display:flex;justify-content:space-between}.mh a{cursor:pointer;font-size:22px}
+.tabs a{display:inline-block;padding:8px 10px;cursor:pointer;color:#475569}.tabs a.on{color:#1d4ed8;border-bottom:3px solid #1d4ed8}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;border-bottom:1px solid #e2e8f0;padding:6px 0}.row input{width:80px}.row a{color:#dc2626;cursor:pointer}
+.sm{font-size:14px;color:#475569}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#0f172a;color:#fff;padding:10px 16px;border-radius:10px;z-index:20}
+#paper{display:none}@media print{body>*:not(#paper){display:none!important}#paper{display:block}}
+</style></head><body>
+<header><div><h1 id="ttl"></h1><small>Computer Based Test (CBT) Portal</small></div><div><span id="tm" hidden></span><button class="gh" id="tbtn">Teacher Settings</button></div></header>
+<main id="app"></main>
+<div id="modal" hidden><div class="mbx"><div class="mh"><h2>Teacher Settings &amp; Google Sheet Setup</h2><a onclick="$('#modal').hidden=true">&times;</a></div><div id="mb"></div></div></div>
+<div id="paper"></div><div id="toast" hidden></div>
+<script type="text/plain" id="gsrc">// CBT Portal - Google Sheet Script (एक बार लगाना है, हर टेस्ट के लिए यही चलेगा)
+var SHEET_LINK = '__SHEET__';
+var PASS = '__PASS__';
+
+function setup() { tests_(SpreadsheetApp.openByUrl(SHEET_LINK)); }
+function out_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
+function doGet() { return out_({ ok: true, portal: 2 }); }
+function tests_(ss) {
+  var t = ss.getSheetByName('_Tests');
+  if (!t) { t = ss.insertSheet('_Tests'); t.appendRow(['Test ID', 'Tab', 'Marks+', 'Marks-', 'Key']); t.hideSheet(); }
+  return t;
+}
+function find_(t, id) {
+  var v = t.getDataRange().getValues();
+  for (var i = 1; i < v.length; i++) if (v[i][0] == id) return { row: i + 1, tab: v[i][1], pos: Number(v[i][2]), neg: Number(v[i][3]), key: JSON.parse(v[i][4]) };
+  return null;
+}
+function doPost(e) {
+  var lock = LockService.getScriptLock();
+  try {
+    lock.waitLock(30000);
+    var d = JSON.parse(e.postData.contents), ss = SpreadsheetApp.openByUrl(SHEET_LINK), t = tests_(ss);
+    if (d.action == 'publish') {
+      if (d.pass !== PASS) return out_({ ok: false, error: 'पासवर्ड गलत है' });
+      if (find_(t, d.testId)) return out_({ ok: true });
+      var base = String(d.title).replace(/[\[\]\*\?\/\\:']/g, ' ').slice(0, 80).trim() || 'Test', tab = base, n = 2;
+      while (ss.getSheetByName(tab)) tab = base + ' (' + (n++) + ')';
+      var s = ss.insertSheet(tab);
+      s.appendRow(['Rank', 'Name', 'Roll No', 'Marks', 'Total', 'Correct', 'Wrong', 'Skipped', 'Time (sec)', 'Submit Time']);
+      s.setFrozenRows(1);
+      t.appendRow([d.testId, tab, d.pos, d.neg, JSON.stringify(d.key)]);
+      return out_({ ok: true });
+    }
+    if (d.action == 'result') {
+      var x = find_(t, d.testId);
+      if (!x) return out_({ ok: false, error: 'यह टेस्ट Sheet में दर्ज नहीं है' });
+      var sh = ss.getSheetByName(x.tab);
+      if (!sh) return out_({ ok: false, error: 'इस टेस्ट की tab Sheet में नहीं मिली' });
+      var roll = String(d.roll).toUpperCase().replace(/\s/g, '').replace(/^0+(?=.)/, '');
+      if (/^[=+\-@]/.test(roll)) roll = '.' + roll;
+      var rows = sh.getDataRange().getValues().slice(1), old = null;
+      rows.forEach(function (r) { if (String(r[2]) === roll) old = r; });
+      var repeat = !!old;
+      if (!old) {
+        var c = 0, w = 0, u = 0;
+        x.key.forEach(function (k, i) { var a = Number(d.answers[i]) || 0; if (!a) u++; else if (a === k) c++; else w++; });
+        var name = String(d.name).slice(0, 60);
+        if (/^[=+\-@]/.test(name)) name = '.' + name;
+        old = ['', name, roll, c * x.pos - w * x.neg, x.key.length * x.pos, c, w, u, Number(d.time) || 0, new Date()];
+        sh.appendRow(old);
+        sh.getRange(sh.getLastRow(), 3).setNumberFormat('@').setValue(roll);
+        rows.push(old);
+        sh.getRange(2, 1, rows.length, 10).sort([{ column: 4, ascending: false }, { column: 9, ascending: true }]);
+        var rk = [];
+        for (var i = 1; i <= rows.length; i++) rk.push([i]);
+        sh.getRange(2, 1, rows.length, 1).setValues(rk);
+      }
+      var rank = 1;
+      rows.forEach(function (r) { if (r[3] > old[3] || (r[3] === old[3] && r[8] < old[8])) rank++; });
+      return out_({ ok: true, repeat: repeat, m: old[3], tot: old[4], c: old[5], w: old[6], u: old[7], rank: rank, count: rows.length });
+    }
+    if (d.action == 'saveBank' || d.action == 'loadBank') {
+      if (d.pass !== PASS) return out_({ ok: false, error: 'पासवर्ड गलत है' });
+      var b = ss.getSheetByName('QuestionBank') || ss.insertSheet('QuestionBank');
+      if (d.action == 'saveBank') {
+        b.clear();
+        for (var j = 0, q = 0; j < d.data.length; j += 40000, q++) b.getRange(q + 1, 1).setValue("'" + d.data.substr(j, 40000));
+        return out_({ ok: true });
+      }
+      var all = '';
+      if (b.getLastRow()) b.getRange(1, 1, b.getLastRow(), 1).getValues().forEach(function (r) { all += r[0]; });
+      return out_({ ok: true, data: all });
+    }
+    return out_({ ok: false, error: 'अनजान request' });
+  } catch (err) {
+    return out_({ ok: false, error: String(err) });
+  } finally {
+    lock.releaseLock();
+  }
+}
+</script>
+<script>
+const SRC='<!DOCTYPE html>'+document.documentElement.outerHTML;
+window.PRESET=null;
+const $=s=>document.querySelector(s),E=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const LS={g(k,d){try{const v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(e){return d}},s(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const S4=["Statement I is correct but Statement II is incorrect.","Statement I is incorrect but Statement II is correct.","Both Statement I and Statement II are correct.","Both Statement I and Statement II are incorrect."],
+AR=["A is true but R is false.","A is false but R is true.","Both A and R are true and R is the correct explanation of A.","Both A and R are true but R is NOT the correct explanation of A."];
+const A1="Cell: The Unit of Life",B1="Principles of Inheritance and Variation",SQ="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40'%3E%3Crect x='3' y='3' width='34' height='34' fill='%23ccc' stroke='%23000' stroke-width='2'/%3E%3C/svg%3E";
+/*DEF0*/const DEF=[
+[A1,"The cellular structure that performs the function of packaging is:",["endoplasmic reticulum","golgi apparatus","cytoskeleton","lysosome"],2],
+[A1,"The non-membrane bound organelle found in all cells both eukaryotic as well as prokaryotic are:",["centriole","centrosome","ribosome","lysosome"],3],
+[A1,"In plant cells the vacuoles can occupy ____ per cent of the volume of the cell.",["less than 80","about 70","up to 90","only 50"],3],
+[A1,"In Amoeba the contractile vacuole is important for:",["osmoregulation","transportation","respiration","digestion"],1],
+[A1,"Every chromosome essentially has a primary constriction known as:",["centromere","kinetochore","chromatin","satellite"],1],
+[A1,"Given below are two statements:\nStatement I: Centriole is an organelle usually containing two cylindrical structures called centrosomes.\nStatement II: The centrioles form the basal body of cilia or flagella.\nChoose the most appropriate answer:","S",2],
+[A1,"Which of the following is not included in the endomembrane system of the cell?",["Golgi apparatus","Endoplasmic reticulum","Lysosomes","Peroxisome"],4],
+[A1,"The longest portion of a bacterial flagellum which extends from the cell surface to the outside is:",["filament","hook","basal body","fimbriae"],1],
+[A1,"The organelle that contains digestive enzymes is:",["lysosome","ribosome","golgi apparatus","endoplasmic reticulum"],1],
+[A1,"Match List-I with List-II w.r.t types of chromosomes on the basis of position of centromere.\n(A) Metacentric – (I) Chromosome has a terminal centromere\n(B) Submetacentric – (II) Centromere is situated close to chromosome's end\n(C) Acrocentric – (III) Centromere slightly away from the middle of the chromosome\n(D) Telocentric – (IV) Chromosome has middle centromere",["A-III, B-II, C-I, D-IV","A-I, B-III, C-IV, D-II","A-I, B-IV, C-III, D-II","A-IV, B-III, C-II, D-I"],4],
+[A1,"Fluid Mosaic Model of cell membrane was proposed by",["George Palade","Singer & Nicolson","Robert Brown","Camillo Golgi"],2],
+[A1,"Smooth endoplasmic reticulum acts as a major site for the synthesis of:",["lipids","glycoproteins","carbohydrate","nucleic acid"],1],
+[A1,"Given below are two statements:\nStatement I: Plastids are found in all plant cells and in euglenoides.\nStatement II: Plastids bear some specific pigments, thus imparting specific colours to the plants.","S",3],
+[A1,"The DNA is located in the __A__ of __B__. Identify A and B, respectively.",["cristae, mitochondria","matrix, mitochondria","intermembrane space, mitochondria","outer membrane, mitochondria"],2],
+[A1,"Identify the incorrect statement about nucleolus.",["It is a spherical structure present in the nucleoplasm.","It is a membrane bound structure.","It is a site for active ribosomal RNA synthesis.","Larger and more numerous nucleoli are present in cells actively carrying out protein synthesis."],2],
+[A1,"Assertion (A): Cell is the fundamental structural and functional unit of all living organisms.\nReason (R): Anything less than a complete structure of a cell does not ensure independent living.","AR",3],
+[A1,"The central part of the proximal region of the centriole is called:",["central sheath","doublet","hub","linker"],3],
+[A1,"Identify the given cell.",["Mesophyll cell","Red blood cell","Tracheid","Columnar epithelial cell"],3,"data:image/jpeg;base64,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"],
+[A1,"Read the following statements and identify the number of correct statement(s).\nA. Cell wall helps in cell-to-cell interaction and provides a barrier to undesirable macromolecules.\nB. Algae have cell walls, made of cellulose, galactans, mannans and minerals like calcium carbonate.\nC. The cell wall of a young plant cell, the primary wall, is capable of growth.\nD. The middle lamella is a layer mainly of calcium carbonate which holds the different neighboring cells together.",["Two","Three","Four","One"],2],
+[A1,"Assertion A: Mitochondria are called 'power houses' of the cell.\nReason R: Mitochondria produce cellular energy in the form of ATP.","AR",3],
+[B1,"Genotype of pea plant with large starch grain is:",["BB only","BB and Bb","Bb only","Bb and bb"],1],
+[B1,"Henking identified the X-body in:",["insects","humans","birds","pea plants"],1],
+[B1,"The qualitative problem of synthesising an incorrectly functioning globin is observed in case of:",["Phenylketonuria","Thalassemia","Klinefelter's syndrome","Sickle cell anaemia"],4],
+[B1,"How many true-breeding pea plant varieties did Mendel select for his experiments?",["3","6","7","14"],4],
+[B1,"Identify the codon for Valine from the following.",["GGG","GAG","GAA","GUG"],4],
+[B1,"Assertion A: In an individual affected with haemophilia, a simple cut will result in non-stop bleeding.\nReason R: In haemophilia, a single protein that is a part of the cascade of proteins involved in the clotting of blood is affected.","AR",3],
+[B1,"For the experimental verification of the chromosomal theory of inheritance, Morgan worked with:",["fruit flies","honey bees","grass hopper","female birds"],1],
+[B1,"In grasshopper, the sperms besides autosomes can bear:",["either X chromosome or Y chromosome","either X chromosomes or no sex chromosomes","two X chromosomes","two Y chromosomes"],2],
+[B1,"How many different types of gametes are produced by a pea plant with genotype RrYy?",["2","4","6","8"],2],
+[B1,"Statement I: Gregor Mendel conducted hybridisation experiments on garden peas for five years.\nStatement II: A true breeding line is one that, having undergone continuous self-pollination, shows the stable trait inheritance and expression for several generations.","S",2],
+[B1,"What was the percentage of short plants in F2 generation in Mendel's monohybrid cross?",["25%","50%","75%","100%"],1],
+[B1,"Drosophila melanogaster complete its life cycle in about:",["two days","two weeks","two months","two years"],2],
+[B1,"Who united the knowledge of chromosomal segregation with Mendelian principles and called it the chromosomal theory of inheritance?",["Morgan","Sutton","Sturtevant","Correns"],2],
+[B1,"Read the following statements and choose the correct option.\nA. Human skin colour is a classic example of polygenic inheritance.\nB. Polygenic inheritance does not take into account the influence of environment.\nC. In a polygenic trait, the genotype reflects the contribution of each allele.\nD. The effect of each allele is additive in polygenic inheritance.",["A and C are incorrect","B and D are correct","A is correct and C is incorrect","B is incorrect and D is correct"],4],
+[B1,"Match the List-I with List-II.\n(A) α Thalassemia – (I) X-linked disorder\n(B) β Thalassemia – (II) HbS HbS condition\n(C) Sickle-cell anaemia – (III) Controlled by a single gene on chromosome 11\n(D) Colour blindness – (IV) Controlled by two genes on chromosome 16",["A-I, B-IV, C-III, D-II","A-IV, B-III, C-II, D-I","A-III, B-IV, C-I, D-II","A-III, B-IV, C-II, D-I"],2],
+[B1,"Assertion A: ABO blood groups are controlled by the gene I.\nReason R: The gene (I) has three alleles I^A, I^B and i.","AR",4],
+[B1,"In phenylketonuria, the affected individual lacks an enzyme that converts the amino acid ____ into ____.",["tyrosine; phenylalanine","phenylalanine; tyrosine","valine; phenylalanine","tyrosine; valine"],2],
+[B1,"Among the following which cross represents the test cross.",["RR × Rr","RR × RR","Rr × rr","Rr × Rr"],3],
+[B1,"Statement I: Multiple alleles can be found only when population studies are made.\nStatement II: Dominance is not an autonomous feature of a gene or the product that it has information for.","S",3],
+[B1,"Identify the given symbol used in the pedigree analysis.",["Female","Sex unspecified","Male","Mating"],3,SQ]
+].map(([c,q,o,a,i])=>({s:'Botany',c,q,o:o=='S'?S4:o=='AR'?AR:o,a,i}));/*DEF1*/
+const D0={title:'Botany CBT Practice Test',dur:40,id:'cbt_botany_01',pos:4,neg:1,url:'',pin:'1234',sheet:false,sheetLink:''};
+let BANK=LS.g('bank',null)||DEF,SET=PRESET?PRESET.set:Object.assign({},D0,LS.g('set',{})),QS=PRESET?PRESET.qs:LS.g('qs',null)||BANK.slice();
+const LIVE=!!(PRESET&&PRESET.set.sheet);
+let PASS=PRESET?'':LS.g('tpass','');if(!PRESET&&!PASS){PASS=Math.random().toString(36).slice(2,10);LS.s('tpass',PASS)}
+let U,A,V,cur,t0,END,T,R,SY='',OK=false,TB='s';
+const mmss=s=>String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
+function toast(t){const e=$('#toast');e.textContent=t;e.hidden=false;setTimeout(()=>e.hidden=true,2600)}
+function show(h){$('#app').innerHTML=h;scrollTo(0,0)}
+function head(){$('#ttl').textContent=SET.title;$('#tbtn').hidden=!!PRESET}
+/* ---- Attempt lock: progress survives refresh / minimise / reopen ---- */
+function akey(){const x=JSON.stringify([SET.id,SET.dur,SET.pos,SET.neg,QS]);let h=5381;for(let i=0;i<x.length;i++)h=(h*33^x.charCodeAt(i))>>>0;return 'att_'+h}
+let KEY='',SENT=false;
+function hash(x){let h=5381;for(let i=0;i<x.length;i++)h=(h*33^x.charCodeAt(i))>>>0;return h.toString(36)}
+function keep(){if(U&&KEY)LS.s(KEY,{U,A,V,cur,t0,END,R,SY,SENT})}
+function boot(){KEY=akey();const s=LS.g(KEY,null);if(!s||!s.U)return reg();
+({U,A,V,cur,t0,END,R,SY,SENT}=s);head();
+if(R){res();if(LIVE&&!SENT)send();return}
+$('#tm').hidden=false;q();T=setInterval(tick,1000);tick()}
+function reg(){clearInterval(T);$('#tm').hidden=true;head();
+show(`<section class="card"><h2>General Instructions</h2><ol><li>Total questions: <b>${QS.length}</b>. Duration: <b>${SET.dur} minutes</b>.</li><li>Each correct answer gives <b>+${SET.pos} marks</b>.</li><li>For each wrong answer, <b>-${SET.neg} mark</b> will be deducted (negative marking).</li><li>Unattempted questions carry <b>0 marks</b>. You may click <b>Clear Response</b> to deselect an answer.</li><li>A live countdown timer runs in the top-right corner. The test <b>auto-submits at 00:00</b>.</li><li>${LIVE?'After submission your marks and rank are shown. <b>One attempt per Roll No.</b> Open this link in <b>Chrome</b> with internet on.':'After submission your score, accuracy and question-by-question analysis are shown.'}</li></ol>
+<h2>Candidate Registration</h2><label>Student Name *</label><input id="nm" placeholder="Enter your full name"><label>Roll No ${LIVE?'*':''}</label><input id="rl" placeholder="e.g., 23">
+<label class="ck"><input type="checkbox" id="ag"> I have read and understood all general instructions and marking rules.</label><button class="pb" style="width:100%;margin-top:14px" onclick="go()">Start CBT Test</button></section>`)}
+async function go(){const n=$('#nm').value.trim(),r=$('#rl').value.trim().toUpperCase().replace(/\s/g,'').replace(/^0+(?=.)/,'');
+if(!n||(LIVE&&!r)||!$('#ag').checked)return toast(LIVE?'Fill name, roll no and tick the instructions box.':'Fill name and tick the instructions box.');
+if(!QS.length)return toast('This test has no questions.');
+if(LIVE){toast('Checking connection…');try{const j=await(await fetch(SET.url)).json();if(j.portal!==2)throw 0}catch(e){return toast('Sheet से connection नहीं हुआ। इंटरनेट चालू करें और लिंक Chrome में खोलें।')}}
+U={n,r};R=null;SY='';SENT=false;KEY=akey();A=QS.map(()=>0);V=QS.map(()=>0);cur=0;t0=Date.now();END=t0+SET.dur*60000;$('#tm').hidden=false;clearInterval(T);tick();T=setInterval(tick,1000);q();if(!LS.g(KEY,null))toast('Warning: progress cannot be saved in this app. Open the file in Chrome.')}
+function tick(){const r=Math.max(0,Math.round((END-Date.now())/1000));$('#tm').textContent=mmss(r);if(!r)sub()}
+function q(){V[cur]=1;keep();const o=QS[cur];
+show(`<section class="card"><div class="qh"><span>Question ${cur+1} of ${QS.length}</span><span>${E(o.c)}</span></div><p class="qt">${E(o.q)}</p>${o.i?`<img class="qi" src="${o.i}">`:''}${o.o.map((x,k)=>`<div class="op${A[cur]==k+1?' on':''}" onclick="pick(${k+1})">(${k+1}) ${E(x)}</div>`).join('')}
+<div><button onclick="pick(0)">Clear Response</button><button ${cur?'':'disabled'} onclick="mv(-1)">Previous</button>${cur<QS.length-1?'<button class="pb" onclick="mv(1)">Save &amp; Next</button>':'<button class="pb rd" onclick="sub()">Submit Test</button>'}</div>
+<div class="pal">${QS.map((_,k)=>`<b class="${k==cur?'cu':A[k]?'an':V[k]?'nv':''}" onclick="jp(${k})">${k+1}</b>`).join('')}</div><p class="lg"><i class="an"></i>Answered<i class="nv"></i>Not answered<i></i>Not visited</p>
+<button class="pb rd" onclick="sub()">Submit Test</button></section>`)}
+const pick=k=>{A[cur]=k;q()},mv=d=>{cur+=d;q()},jp=k=>{cur=k;q()};
+function sub(){if(!U||R)return;clearInterval(T);const tk=Math.min(SET.dur*60,Math.round((Date.now()-t0)/1000));
+if(LIVE){R={tk};SY='';keep();res();send();return}
+let c=0,w=0,u=0;
+const rows=QS.map((o,k)=>{const a=A[k],st=!a?'u':a==o.a?'c':'w';st=='c'?c++:st=='w'?w++:u++;return{o,a,st}});
+const at=c+w;R={rows,c,w,u,m:c*SET.pos-w*SET.neg,tot:QS.length*SET.pos,acc:at?Math.round(c/at*100):0,tk};SY='';keep();res()}
+function ss(t){SY=t;keep();const e=$('#sy');if(e){e.textContent=t;e.hidden=!t}}
+const post=p=>fetch(SET.url,{method:'POST',cache:'no-store',headers:{'Content-Type':'text/plain'},body:JSON.stringify(p)}).then(r=>r.json()).then(j=>{if(!j.ok)throw new Error(j.error);return j});
+let BUSY=false;
+function send(){if(BUSY||SENT)return;BUSY=true;ss('Result Sheet में भेजा जा रहा है… पेज बंद न करें।');
+post({action:'result',testId:SET.tid,name:U.n,roll:U.r,answers:A,time:R.tk}).then(j=>{BUSY=false;SENT=true;Object.assign(R,j);SY=j.repeat?'इस Roll No का result पहले से दर्ज है, वही दिखाया जा रहा है।':'✓ Result Sheet में पहुँच गया।';keep();res()}).catch(e=>{BUSY=false;ss('⚠️ Result अभी Sheet तक नहीं पहुँचा। इंटरनेट चालू करके "दोबारा भेजें" दबाएँ। '+(e.message||''));res()})}
+function res(f='all'){$('#tm').hidden=true;const r=R;
+const top=`<section class="card dk"><h2>Test Result</h2><p>${E(U.n)}${U.r?' | Roll No: '+E(U.r):''}</p>${LIVE?'':'<button onclick="again()">Take Another Attempt</button>'}</section><div id="sy" class="warn" ${SY?'':'hidden'}>${E(SY)}</div>`;
+if(LIVE)return show(top+(SENT?`<section class="card"><div class="g"><div><small>TOTAL MARKS</small><b class="bl">${r.m} / ${r.tot}</b></div><div><small>RANK (अभी तक)</small><b>${r.rank} / ${r.count}</b></div><div><small>CORRECT</small><b class="gr">${r.c}</b></div><div><small>WRONG</small><b class="re">${r.w}</b></div><div><small>UNATTEMPTED</small><b>${r.u}</b></div><div><small>TIME TAKEN</small><b>${mmss(r.tk)}</b></div></div></section>`:`<section class="card"><button class="pb" onclick="send()">दोबारा भेजें</button></section>`));
+show(top+`<section class="card"><h2>Performance Summary</h2><div class="g"><div><small>TOTAL MARKS</small><b class="bl">${r.m} / ${r.tot}</b></div><div><small>CORRECT (+${SET.pos})</small><b class="gr">${r.c}</b></div><div><small>WRONG (-${SET.neg})</small><b class="re">${r.w}</b></div><div><small>UNATTEMPTED</small><b>${r.u}</b></div><div><small>ACCURACY</small><b>${r.acc}%</b></div><div><small>TIME TAKEN</small><b>${mmss(r.tk)}</b></div></div></section>
+<section class="card"><h2>Question-by-Question Detailed Analysis</h2>${[['all','All Questions'],['c','Correct'],['w','Wrong'],['u','Unattempted']].map(([k,l])=>`<button class="${f==k?'pb':''}" onclick="res('${k}')">${l}</button>`).join('')}
+${r.rows.map((x,k)=>f=='all'||x.st==f?`<div class="ax ${x.st}"><b>Q${k+1}.</b> ${E(x.o.q)}\nYour answer: ${x.a?E(x.o.o[x.a-1]):'Not attempted'}\nCorrect answer: ${E(x.o.o[x.o.a-1])}</div>`:'').join('')}</section>`)}
+function again(){try{localStorage.removeItem(KEY)}catch(e){}U=null;R=null;reg()}
+/* ---- Teacher ---- */
+const chs=()=>BANK.reduce((m,o)=>(m[o.c]=(m[o.c]||0)+1,m),{});
+function opn(){OK=OK||!SET.pin;$('#modal').hidden=false;mod()}
+function pin(){if($('#pn').value==SET.pin){OK=true;mod()}else toast('Wrong PIN')}
+function mod(){if(!OK){$('#mb').innerHTML='<label>Teacher PIN</label><input id="pn" type="password" placeholder="Enter PIN"><button class="pb" onclick="pin()">Unlock</button>';return}
+$('#mb').innerHTML=`<div class="tabs">${[['s','1. Test & Sheet URL'],['b','2. Question Bank'],['t','3. Build Test'],['g','4. Google Sheet Script']].map(([k,l])=>`<a class="${TB==k?'on':''}" onclick="TB='${k}';mod()">${l}</a>`).join('')}</div>`+TABS[TB]()}
+const TABS={
+s:()=>`<label>Test का नाम</label><input id="f1" value="${E(SET.title)}"><label>Time (Minutes)</label><input id="f2" type="number" value="${SET.dur}"><label>सही जवाब के Marks (+)</label><input id="f4" type="number" value="${SET.pos}"><label>गलत जवाब के कटेंगे (-)</label><input id="f5" type="number" value="${SET.neg}">
+<label class="ck" style="margin-top:16px"><input type="checkbox" id="f8" ${SET.sheet?'checked':''}> <b>इस टेस्ट का result Google Sheet में चाहिए</b></label>
+<p><button class="pb" onclick="sv()">Save</button><button class="gn" onclick="sv();dl()">Test की HTML फ़ाइल बनाएँ</button></p><div id="st" class="warn" hidden></div>
+<hr><h2>Sheet सेटअप (सिर्फ़ एक बार)</h2><label>Google Sheet का link</label><input id="f9" value="${E(SET.sheetLink)}" placeholder="https://docs.google.com/spreadsheets/d/..."><label>Web App URL (/exec वाला)</label><input id="f6" value="${E(SET.url)}" placeholder="https://script.google.com/macros/s/.../exec"><label>Script पासवर्ड (अपने-आप बना है)</label><input id="f10" value="${E(PASS)}"><label>Teacher PIN (खाली = कोई PIN नहीं)</label><input id="f7" value="${E(SET.pin)}"><p><button class="pb" onclick="sv()">Save</button><button class="gn" onclick="chk()">Connection जाँचें</button></p><div id="ck" class="warn" style="white-space:pre-line;word-break:break-all" hidden></div>`,
+b:()=>{const m=chs();return `<p class="sm">Total <b>${BANK.length}</b> questions in bank.</p>${Object.keys(m).map((c,i)=>`<div class="row"><span>${E(c)} — <b>${m[c]}</b></span><a onclick="delc(${i})">Delete</a></div>`).join('')}<label>Upload JSON file</label><input type="file" accept=".json,.txt,application/json" onchange="upf(this)"><label>Add questions (JSON)</label><textarea id="js" rows="5" placeholder='[{"s":"Botany","c":"Chapter name","q":"Question text","o":["opt1","opt2","opt3","opt4"],"a":2}]'></textarea><button class="pb" onclick="imp()">Add to Bank</button><button onclick="exp()">Export Bank (backup)</button><button onclick="sbank(1)">Save Bank to Sheet</button><button onclick="sbank(0)">Load Bank from Sheet</button>`},
+t:()=>{const m=chs();return `<p class="sm">Current test: <b>${QS.length}</b> questions.</p><label>Questions needed from each chapter</label>${Object.keys(m).map((c,i)=>`<div class="row"><span>${E(c)} <small>(${m[c]} available)</small></span><input class="nq" type="number" min="0" max="${m[c]}" value="0" data-i="${i}"></div>`).join('')}<p><button class="pb" onclick="mk()">Create Random Test</button><button class="gn" onclick="TB='s';mod()">आगे: नाम रखें और फ़ाइल बनाएँ</button><button onclick="pp(0)">Print Question Paper</button><button onclick="pp(1)">Print Paper + Answer Key</button></p>`},
+g:()=>`<p class="sm">1) पहले tab 1 में Sheet link डालकर Save करें। 2) नीचे Copy Script दबाएँ। 3) script.google.com → New project → पुराना सब मिटाकर Paste → Save। 4) ऊपर setup चुनकर Run → Allow। 5) Deploy → New deployment → Web app → Execute as: Me, Who has access: Anyone। 6) /exec वाला URL tab 1 में डालकर Save।</p><textarea id="gs" rows="10" readonly>${E(script())}</textarea><button class="pb" onclick="cp()">Copy Script</button>`};
+const script=()=>$('#gsrc').textContent.replace('__SHEET__',()=>SET.sheetLink.replace(/['\\\s]/g,'')).replace('__PASS__',()=>PASS.replace(/['\\]/g,''));
+function cp(){if(!SET.sheetLink)return toast('पहले tab 1 में Google Sheet का link डालकर Save करें।');$('#gs').select();document.execCommand('copy');toast('Script copy हो गई')}
+const clean=u=>{const m=String(u).match(/https:\/\/script\.google\.com\/(?:a\/(?:macros\/)?[^\/\s]+\/)?(?:macros\/)?s\/[\w-]+\/exec/);return m?m[0].replace(/\/a\/(macros\/)?[^\/]+\//,'/').replace('.com/s/','.com/macros/s/'):String(u).trim()};
+async function chk(){sv();const L=[];const out=t=>{if(t)L.push(t);const e=$('#ck');if(e){e.hidden=false;e.textContent=L.join('\n')}};
+const u=SET.url;$('#f6').value=u;out('जाँच चल रही है…');
+if(!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u))return out('❌ URL सही नहीं है। वह https://script.google.com/macros/s/ से शुरू और /exec पर ख़त्म होना चाहिए।\nDeploy → Manage deployments से दोबारा Copy करें।');
+out('1) URL का रूप सही ✓ (…'+u.slice(-14)+')');
+let t;
+try{t=await(await fetch(u,{cache:'no-store'})).text()}catch(e){
+try{await fetch(u,{mode:'no-cors',cache:'no-store'});return out('❌ 2) Google तक पहुँचे, पर उसने जवाब पढ़ने नहीं दिया।\nDeploy → Manage deployments → ✏️ → Version: New version, Execute as: Me, Who has access: Anyone → Deploy.\nउससे पहले setup चलाकर Allow करें।')}
+catch(x){return out('❌ 2) Google तक पहुँच ही नहीं पाए ('+e.message+')।\nइंटरनेट, VPN, ad blocker या Data Saver जाँचें।')}}
+let j;try{j=JSON.parse(t)}catch(e){return out('❌ 2) Script ने गलत जवाब दिया:\n'+t.replace(/<style[\s\S]*?<\/style>|<script[\s\S]*?<\/script>|<[^>]+>/g,' ').replace(/\s+/g,' ').trim().slice(0,250))}
+if(j.portal!==2)return out('❌ 2) यह पुरानी Script का URL है। नए project वाला URL डालें।');
+out('2) Script से जवाब मिला ✓');
+try{await post({action:'loadBank',pass:PASS});out('3) पासवर्ड और Sheet सही ✓\n\n✅ सब ठीक है। अब टेस्ट की HTML फ़ाइल बनाइए।')}
+catch(e){const m=e.message||'';out('❌ 3) '+(m.includes('पासवर्ड')?'पासवर्ड मेल नहीं खाता। Script की var PASS वाली लाइन में '+PASS+' लिखें, Save करके New version deploy करें।':m.includes('fetch')?'भेजना (POST) रुक गया: '+m+'। इस message का स्क्रीनशॉट भेजें।':'Script के अंदर error: '+m))}}
+function sv(){SET={title:$('#f1').value.trim()||'CBT Test',dur:+$('#f2').value||1,id:SET.id,pos:+$('#f4').value,neg:+$('#f5').value,url:clean($('#f6').value),pin:$('#f7').value,sheet:$('#f8').checked,sheetLink:$('#f9').value.trim()};PASS=$('#f10').value.trim()||PASS;LS.s('tpass',PASS);LS.s('set',SET);reg();toast('Saved')}
+function save(n,t,ty){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:ty}));a.download=n;a.click()}
+const note=t=>{const e=$('#st');if(e){e.hidden=false;e.textContent=t}else toast(t)};
+async function dl(){if(!QS.length)return toast('पहले टेस्ट के सवाल चुनें।');
+const set={title:SET.title,dur:SET.dur,id:SET.id,pos:SET.pos,neg:SET.neg,url:'',pin:'',sheet:false};let qs=QS;
+const tid=hash(JSON.stringify([SET.title,SET.dur,SET.pos,SET.neg,QS]));
+if(SET.sheet){if(!SET.url)return note('पहले Web App URL डालकर Save करें (नीचे Sheet सेटअप)।');
+note('Answer key आपकी Sheet में भेजी जा रही है…');
+try{await post({action:'publish',pass:PASS,testId:tid,title:SET.title,pos:SET.pos,neg:SET.neg,key:QS.map(o=>o.a)})}catch(e){return note('⚠️ फ़ाइल नहीं बनी। Sheet से जुड़ नहीं पाया: '+(e.message||'URL और इंटरनेट जाँचें'))}
+Object.assign(set,{url:SET.url,sheet:true,tid});qs=QS.map(({a,...o})=>o)}
+const j=JSON.stringify({set,qs}).replace(/</g,'\\u003c');
+const name=(SET.title.replace(/[^A-Za-z0-9]+/g,'_').replace(/^_+|_+$/g,'')||'Test')+'_'+tid+'.html';
+const html=SRC.replace(/\/\*DEF0\*\/[\s\S]*?\/\*DEF1\*\//,()=>'const DEF=[];').replace(/<script type="text\/plain" id="gsrc">[\s\S]*?<\/script>/,'').replace('window.PRESET=null;',()=>'window.PRESET='+j+';');
+save(name,html,'text/html');note('✓ फ़ाइल बन गई: '+name)}
+function delc(i){const c=Object.keys(chs())[i];BANK=BANK.filter(o=>o.c!=c);LS.s('bank',BANK);mod()}
+function imp(){try{const a=JSON.parse($('#js').value);if(!Array.isArray(a))throw 0;a.forEach(o=>{if(!o.q||!Array.isArray(o.o)||o.o.length<2||!(o.a>=1&&o.a<=o.o.length))throw 0;BANK.push({s:o.s||'Botany',c:o.c||'General',q:o.q,o:o.o,a:o.a,i:o.i})});LS.s('bank',BANK);toast(a.length+' questions added');mod()}catch(e){toast('Invalid JSON: each item needs q, o (options) and a (1-based answer).')}}
+function upf(el){const f=el.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{$('#js').value=r.result;imp()};r.readAsText(f)}
+function exp(){save('question_bank.json',JSON.stringify(BANK),'application/json')}
+function sbank(w){if(!SET.url)return toast('पहले tab 1 में Web App URL Save करें।');
+post(w?{action:'saveBank',pass:PASS,data:JSON.stringify(BANK)}:{action:'loadBank',pass:PASS}).then(j=>{if(w)return toast('Bank Sheet में save हो गया');BANK=JSON.parse(j.data);LS.s('bank',BANK);toast('Bank loaded: '+BANK.length+' questions');mod()}).catch(e=>toast('नहीं हो पाया: '+(e.message||'')))}
+function mk(){const m=Object.keys(chs());let p=[];document.querySelectorAll('.nq').forEach(e=>{const n=+e.value;if(n>0)p=p.concat(BANK.filter(o=>o.c==m[e.dataset.i]).sort(()=>Math.random()-.5).slice(0,n))});
+if(!p.length)return toast('Enter how many questions you need from at least one chapter.');
+QS=p.sort(()=>Math.random()-.5);SET.dur=QS.length;SET.id='test_'+new Date().toISOString().slice(0,16).replace(/\D/g,'');LS.s('qs',QS);LS.s('set',SET);reg();toast(QS.length+' questions ready. Duration set to '+SET.dur+' min (change in tab 1).');mod()}
+function pp(k){$('#paper').innerHTML=`<h2>${E(SET.title)}</h2><p>Time: ${SET.dur} min | Marks: +${SET.pos} / -${SET.neg}</p>`+QS.map((o,i)=>`<div class="pq"><b>${i+1}.</b> ${E(o.q)}${o.i?`<br><img src="${o.i}" height="90">`:''}<br>${o.o.map((x,j)=>`(${j+1}) ${E(x)}`).join(' &nbsp; ')}</div><br>`).join('')+(k?`<h3>Answer Key</h3><p>${QS.map((o,i)=>`${i+1}. (${o.a})`).join(' &nbsp; ')}</p>`:'');print()}
+$('#tbtn').onclick=opn;boot();
+</script></body></html>
